@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<!-- These 3 lines make it open full-screen (no Safari bars) when added to the Home Screen -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Morning">
+<title>Morning Dashboard</title>
+<style>
+  /* ---------- Layout & colors (flexbox only, no 'gap' — keeps old iPads happy) ---------- */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0b0f14; color: #e8edf2; overflow: hidden;
+    font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { transition: opacity 3s; }
+  body.night { opacity: .3; }                      /* dims overnight */
+
+  .wrap { display: flex; flex-direction: column; height: 100%; padding: 22px 26px 10px; }
+
+  /* Top row: clock on the left, current weather on the right */
+  .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .clock { font-size: 100px; font-weight: 200; line-height: 1; letter-spacing: -2px; }
+  .ampm { font-size: 30px; color: #8b98a5; margin-left: 6px; letter-spacing: 0; }
+  .date { font-size: 26px; color: #c9d3dc; margin-top: 8px; }
+  .greet { font-size: 17px; color: #7f8c99; margin-top: 4px; }
+
+  .now { text-align: right; }
+  .now-main { display: flex; align-items: center; justify-content: flex-end; }
+  .now-icon { font-size: 68px; margin-right: 12px; }
+  .now-temp { font-size: 92px; font-weight: 200; line-height: 1; }
+  .now-desc { font-size: 22px; color: #c9d3dc; margin-top: 6px; }
+  .now-meta { font-size: 15px; color: #8b98a5; margin-top: 4px; }
+
+  /* Hourly strip */
+  .hourly { display: flex; margin: 18px 0 14px; background: #141b23; border-radius: 14px; padding: 12px 4px; }
+  .hour { flex: 1; text-align: center; }
+  .hour .t { font-size: 14px; color: #8b98a5; }
+  .hour .i { font-size: 26px; margin: 4px 0 2px; }
+  .hour .v { font-size: 20px; }
+  .hour .p { font-size: 12px; color: #5fa8e8; height: 15px; margin-top: 2px; }
+
+  /* Bottom three cards */
+  .cols { flex: 1; display: flex; min-height: 0; }
+  .card { background: #141b23; border-radius: 14px; padding: 16px 18px; margin-right: 14px; overflow: hidden; min-width: 0; flex: 1 1 0; }
+  .card.cal { flex: 0.8 1 0; } .card.mk { flex: 2.4 1 0; }
+  .card:last-child { margin-right: 0; }
+  .card h2 { font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase; color: #7f8c99; font-weight: 600; margin-bottom: 8px; }
+  .card h3 { font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: #5d6a77; font-weight: 600; margin: 14px 0 4px; }
+
+  .ev { display: flex; padding: 7px 0; border-bottom: 1px solid #1d2530; }
+  .ev:last-child { border-bottom: 0; }
+  .ev .bar { width: 4px; border-radius: 2px; margin-right: 10px; flex-shrink: 0; background: #5fa8e8; }
+  .ev .body { min-width: 0; }
+  .ev .when { font-size: 13px; color: #8b98a5; }
+  .ev .what { font-size: 17px; line-height: 1.25; }
+  .ev.small .what { font-size: 15px; }
+  .empty { font-size: 16px; color: #5d6a77; padding: 6px 0; }
+
+  .mkt-head, .mkt { display: flex; align-items: center; }
+  .mkt-head { font-size: 11px; color: #5d6a77; text-transform: uppercase; letter-spacing: 1px; padding-bottom: 5px; border-bottom: 1px solid #1d2530; }
+  .mkt { padding: 11px 0; border-bottom: 1px solid #1d2530; }
+  .mkt:last-child { border-bottom: 0; }
+  .mkt .nm { flex: 1; min-width: 0; font-size: 18px; white-space: nowrap; overflow: hidden; }
+  .leg { width: 180px; display: flex; align-items: baseline; margin-left: 6px; }
+  .leg .cd { width: 32px; font-size: 12px; color: #7f8c99; }
+  .leg .px { width: 84px; text-align: right; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .leg .ch { flex: 1; text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .mkt-head .leg { display: block; text-align: center; }
+  .up { color: #4cc38a; } .dn { color: #e5675c; } .flat { color: #8b98a5; }
+
+  .day { display: flex; align-items: center; padding: 8px 0; border-bottom: 1px solid #1d2530; }
+  .day:last-child { border-bottom: 0; }
+  .day .n { width: 48px; font-size: 17px; color: #c9d3dc; }
+  .day .i { width: 34px; font-size: 24px; text-align: center; }
+  .day .p { width: 38px; font-size: 13px; color: #5fa8e8; text-align: right; }
+  .day .r { flex: 1; text-align: right; font-size: 18px; }
+  .day .lo { color: #7f8c99; margin-left: 8px; }
+
+  .status { font-size: 11px; color: #4a5561; text-align: right; margin-top: 8px; }
+  .status .err { color: #d9775c; }
+
+  /* Portrait: stack the cards */
+  @media (orientation: portrait) {
+    .cols { flex-direction: column; }
+    .card, .card.cal { margin-right: 0; margin-bottom: 12px; flex: 1 1 auto; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <div class="clock"><span id="time">--:--</span><span class="ampm" id="ampm"></span></div>
+      <div class="date" id="date"></div>
+      <div class="greet" id="greet"></div>
+    </div>
+    <div class="now">
+      <div class="now-main"><span class="now-icon" id="nowIcon"></span><span class="now-temp" id="nowTemp">--°</span></div>
+      <div class="now-desc" id="nowDesc">Loading weather…</div>
+      <div class="now-meta" id="nowMeta"></div>
+    </div>
+  </div>
+
+  <div class="hourly" id="hourly"></div>
+
+  <div class="cols">
+    <div class="card cal"><h2>Today</h2><div id="calToday"></div><h3>Tomorrow</h3><div id="calTomorrow"></div></div>
+    <div class="card mk"><h2>Markets <span id="mkAsOf" style="letter-spacing:0;text-transform:none;font-weight:400;color:#4a5561">· delayed</span></h2><div id="markets"></div></div>
+    <div class="card"><h2>Forecast</h2><div id="forecast"></div></div>
+  </div>
+
+  <div class="status" id="status"></div>
+</div>
+
+<script>
+/* =====================================================================
+   SETTINGS — this is the only part you need to edit
+   ===================================================================== */
+var CONFIG = {
+  name: 'Cale',
+  latitude: 35.222,          // Amarillo, TX — change if you want another spot
+  longitude: -101.831,
+  timezone: 'America/Chicago',
+
+  scriptUrl: '',             // leave blank if hosting publicly — put it in the link instead (see #url= below)
+  scriptKey: '',             // same; must match SECRET_KEY in Code.gs
+
+  weatherRefreshMin: 15,     // how often to refresh weather
+  dataRefreshMin: 10,        // how often to refresh calendar + markets
+  fullReloadHours: 6,        // full page reload (keeps old iPads from bogging down)
+  nightStartHour: 21,        // 9 PM: dim the screen
+  nightEndHour: 5            // 5 AM: brighten again
+};
+
+/* =====================================================================
+   Everything below is the engine. Written in old-style JavaScript
+   (var / function / XMLHttpRequest) on purpose so it runs on iOS 9–15.
+   ===================================================================== */
+
+// Private settings can ride on the link instead of living in this (public) file:
+//   https://you.github.io/morning-dashboard/#url=SCRIPT_URL&key=SECRET_KEY
+(function () {
+  var h = location.hash.replace(/^#/, '').split('&');
+  for (var i = 0; i < h.length; i++) {
+    var kv = h[i].split('=');
+    if (kv[0] === 'url' && kv[1]) CONFIG.scriptUrl = decodeURIComponent(kv[1]);
+    if (kv[0] === 'key' && kv[1]) CONFIG.scriptKey = decodeURIComponent(kv[1]);
+  }
+})();
+
+var DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+// Weather code -> [description, day icon, night icon]  (Open-Meteo / WMO codes)
+var WX = {
+  0:['Clear','☀️','🌙'], 1:['Mostly clear','🌤️','🌙'], 2:['Partly cloudy','⛅','☁️'], 3:['Overcast','☁️','☁️'],
+  45:['Fog','🌫️','🌫️'], 48:['Freezing fog','🌫️','🌫️'],
+  51:['Light drizzle','🌦️','🌧️'], 53:['Drizzle','🌦️','🌧️'], 55:['Heavy drizzle','🌧️','🌧️'],
+  56:['Freezing drizzle','🌧️','🌧️'], 57:['Freezing drizzle','🌧️','🌧️'],
+  61:['Light rain','🌦️','🌧️'], 63:['Rain','🌧️','🌧️'], 65:['Heavy rain','🌧️','🌧️'],
+  66:['Freezing rain','🌧️','🌧️'], 67:['Freezing rain','🌧️','🌧️'],
+  71:['Light snow','🌨️','🌨️'], 73:['Snow','🌨️','🌨️'], 75:['Heavy snow','❄️','❄️'], 77:['Snow grains','🌨️','🌨️'],
+  80:['Showers','🌦️','🌧️'], 81:['Showers','🌧️','🌧️'], 82:['Heavy showers','🌧️','🌧️'],
+  85:['Snow showers','🌨️','🌨️'], 86:['Heavy snow showers','❄️','❄️'],
+  95:['Thunderstorms','⛈️','⛈️'], 96:['Storms w/ hail','⛈️','⛈️'], 99:['Storms w/ hail','⛈️','⛈️']
+};
+function wx(code, isDay) { var w = WX[code] || ['—','❔','❔']; return { text: w[0], icon: isDay === 0 ? w[2] : w[1] }; }
+
+/* ---------- small helpers ---------- */
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c]; }); }
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+// Parse "2026-12-14T07:00" as LOCAL time by hand (old Safari parses these wrong)
+function parseLocal(s) { var p = s.split(/[-T:]/); return new Date(+p[0], +p[1] - 1, +p[2], +(p[3] || 0), +(p[4] || 0)); }
+function fmtTime(d) { var h = d.getHours(), m = d.getMinutes(); var ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12; return h + ':' + pad(m) + ' ' + ap; }
+function fmtHour(d) { var h = d.getHours(); var ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12; return h + ' ' + ap; }
+
+function getJSON(url, ok, fail) {
+  var done = false, x = new XMLHttpRequest();
+  function bad(e) { if (!done) { done = true; fail(e); } }
+  x.open('GET', url, true);
+  x.timeout = 20000;
+  x.onreadystatechange = function () {
+    if (x.readyState !== 4 || done) return;
+    if (x.status >= 200 && x.status < 300) {
+      try { var j = JSON.parse(x.responseText); done = true; ok(j); } catch (e) { bad(e); }
+    } else { bad(new Error('HTTP ' + x.status)); }
+  };
+  x.ontimeout = function () { bad(new Error('timeout')); };
+  x.send();
+}
+
+var info = { weather: '', data: '', weatherErr: false, dataErr: false };
+function renderStatus() {
+  var parts = [];
+  parts.push(info.weatherErr ? '<span class="err">Weather offline</span>' : 'Weather ' + info.weather);
+  if (CONFIG.scriptUrl) parts.push(info.dataErr ? '<span class="err">Calendar &amp; markets offline</span>' : 'Calendar &amp; markets ' + info.data);
+  else parts.push('<span class="err">Not connected — open your private link</span>');
+  $('status').innerHTML = parts.join(' &nbsp;·&nbsp; ');
+}
+
+/* ---------- clock ---------- */
+function tickClock() {
+  var d = new Date(), h = d.getHours();
+  $('time').innerHTML = (h % 12 || 12) + ':' + pad(d.getMinutes());
+  $('ampm').innerHTML = h < 12 ? 'AM' : 'PM';
+  $('date').innerHTML = DAYS[d.getDay()] + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate();
+  var g = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+  $('greet').innerHTML = g + ', ' + esc(CONFIG.name);
+  var night = (h >= CONFIG.nightStartHour || h < CONFIG.nightEndHour);
+  document.body.className = night ? 'night' : '';
+}
+
+/* ---------- weather (Open-Meteo: free, no API key) ---------- */
+function loadWeather() {
+  var url = 'https://api.open-meteo.com/v1/forecast' +
+    '?latitude=' + CONFIG.latitude + '&longitude=' + CONFIG.longitude +
+    '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_gusts_10m,is_day' +
+    '&hourly=temperature_2m,precipitation_probability,weather_code,is_day' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset' +
+    '&temperature_unit=fahrenheit&wind_speed_unit=mph&precipitation_unit=inch' +
+    '&timezone=' + encodeURIComponent(CONFIG.timezone) + '&forecast_days=6';
+  getJSON(url, function (w) {
+    renderWeather(w);
+    info.weather = fmtTime(new Date()); info.weatherErr = false; renderStatus();
+  }, function () { info.weatherErr = true; renderStatus(); });
+}
+
+function renderWeather(w) {
+  var c = w.current, d = w.daily, hr = w.hourly;
+  var now = wx(c.weather_code, c.is_day);
+  $('nowIcon').innerHTML = now.icon;
+  $('nowTemp').innerHTML = Math.round(c.temperature_2m) + '°';
+  $('nowDesc').innerHTML = now.text + ' · H ' + Math.round(d.temperature_2m_max[0]) + '° L ' + Math.round(d.temperature_2m_min[0]) + '°';
+  $('nowMeta').innerHTML = 'Feels ' + Math.round(c.apparent_temperature) + '° · Wind ' + Math.round(c.wind_speed_10m) +
+    (c.wind_gusts_10m > c.wind_speed_10m + 8 ? ' (gust ' + Math.round(c.wind_gusts_10m) + ')' : '') + ' mph' +
+    ' · ' + c.relative_humidity_2m + '% RH<br>Sunrise ' + fmtTime(parseLocal(d.sunrise[0])) + ' · Sunset ' + fmtTime(parseLocal(d.sunset[0]));
+
+  // Hourly: start at the current hour, every 2 hours, 8 slots
+  var key = c.time.substring(0, 13) + ':00';
+  var start = hr.time.indexOf(key); if (start < 0) start = 0;
+  var html = '';
+  for (var k = 0; k < 8; k++) {
+    var i = start + k * 2; if (i >= hr.time.length) break;
+    var h = wx(hr.weather_code[i], hr.is_day[i]);
+    var p = hr.precipitation_probability[i];
+    html += '<div class="hour"><div class="t">' + (k === 0 ? 'Now' : fmtHour(parseLocal(hr.time[i]))) + '</div>' +
+      '<div class="i">' + h.icon + '</div><div class="v">' + Math.round(hr.temperature_2m[i]) + '°</div>' +
+      '<div class="p">' + (p >= 20 ? p + '%' : '') + '</div></div>';
+  }
+  $('hourly').innerHTML = html;
+
+  // 5-day forecast
+  var f = '';
+  for (var j = 0; j < 5 && j < d.time.length; j++) {
+    var dd = wx(d.weather_code[j], 1);
+    var name = j === 0 ? 'Today' : DAYS[parseLocal(d.time[j]).getDay()].substring(0, 3);
+    var pp = d.precipitation_probability_max[j];
+    f += '<div class="day"><span class="n">' + name + '</span><span class="i">' + dd.icon + '</span>' +
+      '<span class="p">' + (pp >= 20 ? pp + '%' : '') + '</span>' +
+      '<span class="r">' + Math.round(d.temperature_2m_max[j]) + '°<span class="lo">' + Math.round(d.temperature_2m_min[j]) + '°</span></span></div>';
+  }
+  $('forecast').innerHTML = f;
+}
+
+/* ---------- calendar + markets (from your Google Apps Script) ---------- */
+function loadData() {
+  if (!CONFIG.scriptUrl) {
+    $('calToday').innerHTML = '<div class="empty">Connect the Google script to show your calendar.</div>';
+    $('calTomorrow').innerHTML = '';
+    $('markets').innerHTML = '<div class="empty">Connect the Google script to show markets.</div>';
+    renderStatus(); return;
+  }
+  var url = CONFIG.scriptUrl + '?key=' + encodeURIComponent(CONFIG.scriptKey) + '&t=' + new Date().getTime();
+  getJSON(url, function (j) {
+    if (!j.ok) { info.dataErr = true; renderStatus(); return; }
+    renderData(j);
+    info.data = fmtTime(new Date()); info.dataErr = false; renderStatus();
+  }, function () { info.dataErr = true; renderStatus(); });  // keeps last good data on screen
+}
+
+function eventsHTML(list, small) {
+  if (!list || !list.length) return '<div class="empty">Nothing scheduled</div>';
+  var h = '';
+  for (var i = 0; i < list.length; i++) {
+    var e = list[i];
+    h += '<div class="ev' + (small ? ' small' : '') + '"><span class="bar" style="background:' + esc(e.color || '#5fa8e8') + '"></span>' +
+      '<div class="body"><div class="when">' + esc(e.time) + '</div><div class="what">' + esc(e.title) + '</div></div></div>';
+  }
+  return h;
+}
+
+function legHTML(l, dec) {
+  if (!l) return '<span class="leg"></span>';
+  if (!l.ok) return '<span class="leg"><span class="cd">' + esc(l.code.slice(-3)) + '</span><span class="px flat">—</span><span class="ch"></span></span>';
+  var cls = l.change > 0 ? 'up' : l.change < 0 ? 'dn' : 'flat';
+  return '<span class="leg"><span class="cd">' + esc(l.code.slice(-3)) + '</span>' +
+    '<span class="px">' + l.last.toFixed(dec) + '</span>' +
+    '<span class="ch ' + cls + '">' + (l.change > 0 ? '+' : '') + l.change.toFixed(dec) + '</span></span>';
+}
+
+function marketsHTML(rows) {
+  if (!rows || !rows.length) return '<div class="empty">Markets unavailable</div>';
+  var lastTime = '';
+  var h = '<div class="mkt-head"><span class="nm"></span><span class="leg">Front month</span><span class="leg">Second month</span></div>';
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i], legs = r.legs || [];
+    if (legs[0] && legs[0].ok && legs[0].asOf.indexOf(':') > 0) lastTime = legs[0].asOf;
+    h += '<div class="mkt"><span class="nm">' + esc(r.name) + '</span>' +
+      legHTML(legs[0], r.dec) + legHTML(legs[1], r.dec) + '</div>';
+  }
+  $('mkAsOf').innerHTML = '· delayed' + (lastTime ? ' · last trade ' + esc(lastTime) : '');
+  return h;
+}
+
+function renderData(j) {
+  if (j.today) {
+    $('calToday').innerHTML = eventsHTML(j.today.events, false);
+    $('calTomorrow').innerHTML = eventsHTML(j.tomorrow && j.tomorrow.events, true);
+  } else {
+    $('calToday').innerHTML = '<div class="empty">Calendar error — see Troubleshooting</div>';
+  }
+  $('markets').innerHTML = marketsHTML(j.markets);
+}
+
+/* ---------- start everything ---------- */
+tickClock(); setInterval(tickClock, 10000);
+loadWeather(); setInterval(loadWeather, CONFIG.weatherRefreshMin * 60000);
+loadData(); setInterval(loadData, CONFIG.dataRefreshMin * 60000);
+setTimeout(function () { location.reload(); }, CONFIG.fullReloadHours * 3600000);
+</script>
+</body>
+</html>
